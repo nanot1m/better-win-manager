@@ -45,6 +45,7 @@ Older configs have `barWeather`, `barCpu` and similar booleans. They are still r
 | `barMargin` | Horizontal distance from the screen sides; above zero the bar floats |
 | `barPosition` | `top` (where the hidden menu bar lives) or `bottom` (above the Dock); tiled windows keep clear of the bar either way |
 | `barBehindWindows` | `true` keeps the bar under app windows instead of over them; a floating or dragged window may then cover it |
+| `barSharesTabRow` | `true` moves the tab strips up into the top bar's row, in the free middle between the chips and the widgets and clear of the notch; tiled windows gain the row. Each strip is only as wide as its tabs need, and the cats roam the rest of the middle |
 | `barTopOffset` | Distance from the edge the bar sits at; 0 sticks it to the edge |
 
 Colours are stored without a leading `#`.

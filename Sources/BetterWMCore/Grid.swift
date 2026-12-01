@@ -330,9 +330,10 @@ public struct GridGeometry {
     /// The side a tab strip runs along, if any; the strip is the outermost element there.
     private var stripSide: Config.StackStyle? {
         if grid.zen { return nil }
-        if grid.mode == .stacked { return config.stackStyle == .cascade ? nil : config.stackStyle }
-        return config.tiledTabs ? .tabsTop : nil
+        if grid.mode == .stacked { return config.stackStyle == .cascade || (config.tabsInBar && config.stackStyle == .tabsTop) ? nil : config.stackStyle }
+        return config.tiledTabs && !config.tabsInBar ? .tabsTop : nil
     }
+
 
     /// The outer gap is measured to what the eye sees at the edge: the ring where it is outermost, the tab strip
     /// where one runs. Slots are inset by the ring's reach on every side but the strip's.
@@ -402,7 +403,7 @@ public struct GridGeometry {
     private func slotFrames() -> [(WindowID, CGRect)] {
         if grid.zen { return zenFrames() }
         if grid.mode == .stacked { return fullscreened(stackedFrames()) }
-        guard config.tiledTabs else { return fullscreened(tiledSlots()) }
+        guard config.tiledTabs, !config.tabsInBar else { return fullscreened(tiledSlots()) }
         let t = config.tabHeight + config.focusRingOutset
         return fullscreened(tiledSlots()).map { w, f in (w, CGRect(x: f.minX, y: f.minY + min(t, f.height - 1), width: f.width, height: max(1, f.height - t))) }
     }
@@ -418,6 +419,10 @@ public struct GridGeometry {
         guard grid.mode == .columns, !grid.zen, config.tiledTabs else { return [] }
         // As wide as the ring around the window below, so strip and ring share their edges.
         let o = config.focusRingOutset
+        // In the bar's row the strip is the usual one, only moved up: the slot no longer keeps a row for it, so it
+        // stands above the slot's top, reaching into the bar.
+        let t = config.tabHeight + config.ringButtonsOverlap
+        if config.tabsInBar { return fullscreened(tiledSlots()).map { w, f in (w, CGRect(x: f.minX - o, y: f.minY - t, width: f.width + 2 * o, height: t)) } }
         return fullscreened(tiledSlots()).map { w, f in (w, CGRect(x: f.minX - o, y: f.minY, width: f.width + 2 * o, height: config.tabHeight + config.ringButtonsOverlap)) }
     }
 
@@ -452,7 +457,8 @@ public struct GridGeometry {
         let t = config.tabHeight + config.ringButtonsOverlap, o = config.focusRingOutset
         switch config.stackStyle {
         case .cascade: return nil
-        case .tabsTop: return CGRect(x: outer.minX, y: inner.minY, width: outer.width, height: t)
+        case .tabsTop: return config.tabsInBar ? CGRect(x: outer.minX, y: inner.minY - t, width: outer.width, height: t)
+                                              : CGRect(x: outer.minX, y: inner.minY, width: outer.width, height: t)
         case .tabsLeft: return CGRect(x: inner.minX, y: inner.minY - o, width: t, height: inner.height + 2 * o)
         case .tabsRight: return CGRect(x: inner.maxX - t, y: inner.minY - o, width: t, height: inner.height + 2 * o)
         }
@@ -474,7 +480,7 @@ public struct GridGeometry {
         let t = config.tabHeight + config.focusRingOutset
         switch config.stackStyle {
         case .cascade: return inner
-        case .tabsTop: return CGRect(x: inner.minX, y: inner.minY + t, width: inner.width, height: inner.height - t)
+        case .tabsTop: return config.tabsInBar ? inner : CGRect(x: inner.minX, y: inner.minY + t, width: inner.width, height: inner.height - t)
         case .tabsLeft: return CGRect(x: inner.minX + t, y: inner.minY, width: inner.width - t, height: inner.height)
         case .tabsRight: return CGRect(x: inner.minX, y: inner.minY, width: inner.width - t, height: inner.height)
         }

@@ -303,6 +303,11 @@ public struct Config {
     /// The bar under the app windows rather than over them: tiles keep clear of it anyway, and a floating or
     /// dragged window may cover it.
     public var barBehindWindows: Bool = false
+    /// With the bar at the top: the tab strips share the bar's row instead of a row of their own, as tall as the
+    /// bar, clipped to the free middle between the chips and the widgets. Tiles gain the row.
+    public var barSharesTabRow: Bool = false
+    /// Tabs drawn in the bar's row rather than above the windows.
+    public var tabsInBar: Bool { bar && !barAtBottom && barSharesTabRow }
     public var floatSmallWindows: Bool = true
     public var smallWindowWidth: CGFloat = 500
     public var smallWindowHeight: CGFloat = 400
@@ -515,6 +520,8 @@ public struct Config {
         barPosition = \(barPosition)
         # Behind app windows instead of above them (floating windows may cover it; tiles keep clear either way).
         barBehindWindows = \(barBehindWindows)
+        # The tab strips share the top bar's row (as tall as the bar, between the chips and the widgets) instead of a row of their own.
+        barSharesTabRow = \(barSharesTabRow)
         # Distance from that edge. 0 sticks the bar to it.
         barTopOffset = \(num(barTopOffset))
 
@@ -665,6 +672,7 @@ public struct Config {
             case "barTopOffset": cfg.barTopOffset = Double(value).map { CGFloat($0) } ?? cfg.barTopOffset
             case "barPosition": cfg.barPosition = value.lowercased() == "bottom" ? "bottom" : "top"
             case "barBehindWindows": cfg.barBehindWindows = ["true", "yes", "1", "on"].contains(value.lowercased())
+            case "barSharesTabRow": cfg.barSharesTabRow = ["true", "yes", "1", "on"].contains(value.lowercased())
             case "ignoreApps": cfg.ignoreApps = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             case "floatSmallWindows": cfg.floatSmallWindows = ["true", "yes", "1", "on"].contains(value.lowercased())
             case "smallWindowSize":

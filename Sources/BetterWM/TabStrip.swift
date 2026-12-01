@@ -69,15 +69,20 @@ final class TabStripWindow {
     /// `inactive`: the front window has no focus; its tab is greyed like the ring. `clearance`: how far the
     /// first tab stays from the strip's start, at least the ring's corner radius so it does not hang over the curve.
     /// `stacked`: the strip belongs to a stacked screen (one tab per window) rather than sitting over a tiled window.
-    func show(frame: CGRect, items: [Item], focused: WindowID?, inactive: Bool, clearance: CGFloat, side: Side, stacked: Bool = true, config: Config) {
+    func show(frame: CGRect, items: [Item], focused: WindowID?, inactive: Bool, clearance: CGFloat, side: Side, stacked: Bool = true, inBar: Bool = false, config: Config) {
         view.stacked = stacked
+        // The strip lives just under the windows, where the ring draws over it. In the bar's row it stands one
+        // step above the bar, whatever level the bar has.
+        let barLevel = config.barBehindWindows ? NSWindow.Level.normal.rawValue - 2 : NSWindow.Level.floating.rawValue + 1
+        let level = inBar ? NSWindow.Level(rawValue: barLevel + 1) : NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
+        if panel.level != level { panel.level = level }
         let target = frame.toCocoa()
         // A short move at the same size is the strip settling onto or lifting off its window; it slides. Anything
         // larger is a new place, taken at once.
         let hop = panel.frame.size == target.size && hypot(panel.frame.minX - target.minX, panel.frame.minY - target.minY) <= 12
         if hop { Fade.move(panel, to: target) } else { panel.setFrame(target, display: false) }
         view.configure(items: items, focused: focused, inactive: inactive, clearance: clearance, side: side, config: config)
-        Fade.show(panel) { if !panel.isVisible { panel.orderBack(nil) } }
+        Fade.show(panel) { if !panel.isVisible { inBar && !config.barBehindWindows ? panel.orderFrontRegardless() : panel.orderBack(nil) } }
     }
 
     func hide() { Fade.hide(panel) }

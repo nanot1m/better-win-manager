@@ -1961,6 +1961,11 @@ final class WindowManager {
     }
 
     private var tabStrips: [TabStripWindow] = []
+    /// Where the bar lets tab strips stand on a screen when they share its row; set by the app from the bar.
+    var barTabSpans: (NSScreen) -> [ClosedRange<CGFloat>] = { _ in [] }
+    /// Tells the bar which stretch of its row the strips cover on a screen, so its cats keep off them.
+    var barReserveTabRow: (NSScreen, ClosedRange<CGFloat>?) -> Void = { _, _ in }
+
     /// When each strip's front tab first wanted to go grey. During a switch focus is lost and regained within a
     /// few frames, and a tab that followed every flip blinked between its two colours; grey waits this long.
     private var greyWantedSince: [WindowID: Date] = [:]
@@ -2030,6 +2035,8 @@ final class WindowManager {
         // front window is the first in z-order.
         // The tabs show while the ring does: no ring (nothing focused and no window to mark) means no tabs either.
         let ringGone = config.focusRing && !focusRing.isUp
+        var rowTaken: [NSScreen: ClosedRange<CGFloat>] = [:]
+        defer { if config.tabsInBar { for s in NSScreen.screens { barReserveTabRow(s, rowTaken[s]) } } }
         for (i, s) in tabStrips.enumerated() {
             guard i < needed.count, !ringGone else { s.hide(); continue }
             var (frame, items, side, stacked) = needed[i]
@@ -2054,7 +2061,20 @@ final class WindowManager {
             let frontFocused = front == intended || front == focused || front == appFront
             // No ring on the front window (focus is on a floating window ringed instead): the strip, which would
             // hang loose over the ring's gap, moves over it to touch its window.
-            if let front, !frontFocused, focusRing.ringedWindow != front {
+            if config.tabsInBar {
+                // In the bar's row: clipped to the free middle between the chips and the widgets.
+                let screen = NSScreen.screens.first { $0.frame.toCocoa().contains(CGPoint(x: frame.midX, y: frame.maxY + 1)) }
+                // Of the stretches either side of a notch, the one the strip overlaps most.
+                let spans = screen.map(barTabSpans) ?? []
+                guard let span = spans.max(by: { min(frame.maxX, $0.upperBound) - max(frame.minX, $0.lowerBound) < min(frame.maxX, $1.upperBound) - max(frame.minX, $1.lowerBound) }) else { s.hide(); continue }
+                let minX = max(frame.minX, span.lowerBound)
+                // Only as wide as its tabs need, from its column's left edge; the rest of the row stays free.
+                let needed = 2 * max(16, focusRing.tabClearance(for: items.map(\.id))) + CGFloat(items.count) * config.tabWidth + 4 * CGFloat(max(0, items.count - 1))
+                let maxX = min(frame.maxX, span.upperBound, minX + needed)
+                guard maxX - minX > 40 else { s.hide(); continue }
+                frame = CGRect(x: minX, y: frame.minY, width: maxX - minX, height: frame.height)
+                if let screen { rowTaken[screen] = rowTaken[screen].map { min($0.lowerBound, minX)...max($0.upperBound, maxX) } ?? minX...maxX }
+            } else if let front, !frontFocused, focusRing.ringedWindow != front {
                 let d = config.focusRingOutset + config.tileInset
                 switch side {
                 case .top: frame.origin.y += d
@@ -2063,7 +2083,7 @@ final class WindowManager {
                 }
             }
             s.show(frame: frame, items: items, focused: front, inactive: settledInactive(front, focusRing.isInactive || !frontFocused),
-                   clearance: focusRing.tabClearance(for: items.map(\.id)), side: side, stacked: stacked, config: config)
+                   clearance: focusRing.tabClearance(for: items.map(\.id)), side: side, stacked: stacked, inBar: config.tabsInBar, config: config)
         }
     }
 

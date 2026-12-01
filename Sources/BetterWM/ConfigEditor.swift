@@ -119,6 +119,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private var menuBarChipStyleMode: NSPopUpButton!
     private var barPositionMode: NSPopUpButton!
     private var barBehindSwitch: NSSwitch!
+    private var barTabRowSwitch: NSSwitch!
 
     /// The configuration changed outside this window (a zen width step): the fields follow if it is open.
     func refresh(config: Config) {
@@ -678,6 +679,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         }
         barPositionMode = choice(["Top", "Bottom"], #selector(barAppearanceChanged))
         barBehindSwitch = toggle()
+        barTabRowSwitch = toggle()
         return [
             group(nil, [
                 row("Show the status bar", "Set \"Automatically hide and show the menu bar\" to Always in System Settings › Control Center so the system bar does not overlap it. Tiled windows start below the bar.", [barSwitch]),
@@ -696,6 +698,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
                 row("Padding", "Space between the bar's edges and its content.", [barPaddingField, unit("pt")]),
                 row("Position", "At the top, where the hidden menu bar lives, or at the bottom, above the Dock.", [barPositionMode]),
                 row("Behind windows", "The bar stays under app windows instead of over them. Tiled windows keep clear of it either way; a floating or dragged window may cover it.", [barBehindSwitch]),
+                row("Tabs in the bar's row", "With the bar at the top, the tab strips move up into its row instead of a row of their own, in the free middle between the chips and the widgets. Tiled windows gain the row; each strip is only as wide as its tabs need.", [barTabRowSwitch]),
                 row("Side margin", "Above zero the bar floats away from the screen sides.", [barMarginField, unit("pt")]),
                 row("Edge offset", "Distance from the screen edge the bar sits at; 0 sticks it to the edge.", [barTopOffsetField, unit("pt")]),
             ]),
@@ -1195,6 +1198,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         barTopOffsetField.stringValue = String(Int(config.barTopOffset))
         barPositionMode.selectItem(at: config.barAtBottom ? 1 : 0)
         on(barBehindSwitch, config.barBehindWindows)
+        on(barTabRowSwitch, config.barSharesTabRow)
         barAppearanceChanged()
         ignoreText.string = config.ignoreApps.joined(separator: "\n")
         on(floatSmallSwitch, config.floatSmallWindows)
@@ -1287,6 +1291,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         config.barTopOffset = number(barTopOffsetField, or: defaults.barTopOffset)
         config.barPosition = barPositionMode.indexOfSelectedItem == 1 ? "bottom" : "top"
         config.barBehindWindows = isOn(barBehindSwitch)
+        config.barSharesTabRow = isOn(barTabRowSwitch)
         config.ignoreApps = ignoreText.string.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         config.floatSmallWindows = isOn(floatSmallSwitch)
         config.smallWindowWidth = number(smallW, or: defaults.smallWindowWidth)

@@ -93,6 +93,29 @@ final class StatusBar {
     var zenOn: (NSScreen) -> Bool = { _ in false }
     private func hiddenForZen(_ screen: NSScreen) -> Bool { config.zenHidesBar && zenOn(screen) }
 
+    /// Where tab strips may go in this screen's bar row, in screen x (AX coordinates): the free middle between the
+    /// chips and the widgets; nil without a bar on the screen.
+    /// Where tab strips may go in this screen's bar row, in screen x (AX coordinates): the free middle between the
+    /// chips and the widgets, in two stretches either side of a notch; empty without a bar on the screen.
+    func tabSpans(for screen: NSScreen) -> [ClosedRange<CGFloat>] {
+        guard let w = windows.first(where: { $0.targetScreen == screen }), w.isVisible else { return [] }
+        let x = w.frame.minX
+        var free = w.view.freeSpan
+        // Room for the cats to roam beside the tabs, at the right end.
+        if w.view.hasCats, free.upperBound - free.lowerBound > 220 { free = free.lowerBound...(free.upperBound - 110) }
+        guard let notch = w.view.notchSpan, notch.lowerBound > free.lowerBound, notch.upperBound < free.upperBound else {
+            return [(x + free.lowerBound)...(x + free.upperBound)]
+        }
+        return [(x + free.lowerBound)...(x + notch.lowerBound), (x + notch.upperBound)...(x + free.upperBound)]
+    }
+
+    /// The strips sharing the row on `screen` cover `span` (screen x, AX coordinates); nil when none do.
+    func reserveTabRow(_ span: ClosedRange<CGFloat>?, on screen: NSScreen) {
+        guard let w = windows.first(where: { $0.targetScreen == screen }) else { return }
+        let x = w.frame.minX
+        w.view.reservedSpan = span.map { ($0.lowerBound - x)...($0.upperBound - x) }
+    }
+
     func insets(for screen: NSScreen) -> (top: CGFloat, bottom: CGFloat) {
         guard config.bar, !hiddenForZen(screen) else { return (0, 0) }
         let room = config.barTopOffset + height(for: screen)
@@ -493,6 +516,15 @@ final class BarView: NSView {
     private let left = NSStackView()
     private let right = NSStackView()
     private var free: (any BarFreeView)?
+    /// The free middle between the left and the right content, in the view's coordinates; the tab strips keep
+    /// to it when they share the row.
+    private(set) var freeSpan: ClosedRange<CGFloat> = 0...0
+    /// The notch's stretch of the row, in the view's coordinates, where nothing may stand; nil without a notch.
+    private(set) var notchSpan: ClosedRange<CGFloat>?
+    /// The stretch of the row the tab strips occupy, in the view's coordinates; nil when none do.
+    var reservedSpan: ClosedRange<CGFloat>? { didSet { if reservedSpan != oldValue { needsLayout = true } } }
+    /// Whether cats roam this bar; the strips then leave them a stretch at the right end of the middle.
+    var hasCats: Bool { free != nil }
     private var leftLeading: NSLayoutConstraint!
     private var leftTrailing: NSLayoutConstraint!
     private var rightTrailing: NSLayoutConstraint!
@@ -617,11 +649,16 @@ final class BarView: NSView {
             leftTrailing.constant = -padding
             rightLeading.constant = padding
         }
-        guard let cat = free else { return }
-        // The cats roam whatever is free between the left content and the right content; the notch in between is
-        // crossed through portals rather than avoided.
+        // The free middle between the left content and the right content, with the notch in it where there is one.
         var freeStart = left.frame.maxX + 16
         var freeEnd = right.frame.minX - 16
+        notchSpan = nil
+        if avoidNotch, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
+            notchSpan = (l.maxX - screen.frame.minX - margin - 8)...(r.minX - screen.frame.minX - margin + 8)
+        }
+        freeSpan = freeStart...max(freeStart, freeEnd)
+        guard let cat = free else { return }
+        // The cats roam whatever is free; the notch in between is crossed through portals rather than avoided.
         if avoidNotch, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
             let notchLeft = l.maxX - screen.frame.minX - margin - 8, notchRight = r.minX - screen.frame.minX - margin + 8
             if notchPortals, freeStart < notchLeft - 70 {
@@ -636,6 +673,11 @@ final class BarView: NSView {
             }
         } else {
             cat.gap = nil
+        }
+        // Tab strips sharing the row take a stretch of the middle; the cats keep to the larger stretch beside them.
+        if let r = reservedSpan {
+            let leftRoom = (r.lowerBound - 16) - freeStart, rightRoom = freeEnd - (r.upperBound + 16)
+            if leftRoom >= rightRoom { freeEnd = min(freeEnd, r.lowerBound - 16) } else { freeStart = max(freeStart, r.upperBound + 16) }
         }
         cat.roam = freeStart...max(freeStart, freeEnd)
     }

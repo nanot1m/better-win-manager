@@ -6,6 +6,11 @@ Config (`config.conf`) and layout state (`state.json`) are versioned and migrate
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-01
+
+### Added
+- `barSharesTabRow` (Settings › Status Bar › Tabs in the bar's row): with the bar at the top, the tab strips move up into its row instead of a row of their own, in the free middle between the chips and the widgets and clear of the notch. Tiled windows gain the row; each strip is only as wide as its tabs need, and the cats roam the rest of the middle.
+
 ## [0.57.0] - 2026-12-01
 
 ### Added
