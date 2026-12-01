@@ -6,6 +6,14 @@ Config (`config.conf`) and layout state (`state.json`) are versioned and migrate
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-01
+
+### Added
+- `tileOnSend` (Settings › Tiling › Tile floating windows when sent): a floating window sent to another desktop is tiled there, as a tiled one is.
+
+### Fixed
+- The desktop chips in the system menu bar no longer vanish when another display becomes the main one (closing the lid at a dock, switching to an external display): they were still bound to the screen that had gone.
+
 ## [0.56.2] - 2026-11-24
 
 ### Fixed

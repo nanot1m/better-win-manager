@@ -1917,7 +1917,7 @@ final class WindowManager {
         v.move(id, to: index)
         // The sent window is still focused for a moment; don't let that pull us into its workspace.
         ignoreOwnFocusChanges()
-        if wasTiled {
+        if wasTiled || config.tileOnSend {
             // Pre-place it in the target workspace's grid so it is tiled when that workspace shows.
             let space = VirtualWorkspaces.spaceID(index)
             state.mutate(space) { $0.apply(.newColumn(index: entering == .left ? 0 : $0.columns.count), to: id) }

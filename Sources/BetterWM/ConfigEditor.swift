@@ -57,6 +57,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private var zenBackgroundColor: NSColorWell!
     private var zenBackgroundPath: NSTextField!
     private var moveAcrossSwitch: NSSwitch!
+    private var tileOnSendSwitch: NSSwitch!
     private var tabWidthField: NSTextField!
     private var tabTitleField: NSTextField!
     private var resizeStepField: NSTextField!
@@ -556,6 +557,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         tabHeightField = numberField("30")
         tiledTabsSwitch = toggle()
         moveAcrossSwitch = toggle()
+        tileOnSendSwitch = toggle()
         tabStyleMode = choice(["Flat", "Liquid glass"], #selector(barAppearanceChanged))
         tabWidthField = numberField("240")
         tabTitleField = NSTextField(string: "")
@@ -574,6 +576,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
             ]),
             group("Moving", [
                 row("Move past the edge to the next desktop", "Move left or right on the outermost column carries the window to the previous or next desktop, entering on the side it left from, and follows it. Off, the move cycles the column's width.", [moveAcrossSwitch]),
+                row("Tile floating windows when sent", "A floating window sent to another desktop (⌃⌥1 to ⌃⌥9, the chips, the menu) is tiled there, as a tiled one is. Off, it floats on where it lands.", [tileOnSendSwitch]),
             ]),
             group("Zen mode", [
                 row("Widest window", "Zen (⌃⌥Z by default) shows one window at a time, centred, and no wider than this; 0 lets it fill the screen. The other windows come back when zen is toggled off.", [zenWidthField, unit("pt")]),
@@ -1119,6 +1122,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         tabHeightField.stringValue = String(Int(config.tabHeight))
         on(tiledTabsSwitch, config.tiledTabs)
         on(moveAcrossSwitch, config.moveAcrossDesktops)
+        on(tileOnSendSwitch, config.tileOnSend)
         tabWidthField.stringValue = String(Int(config.tabWidth))
         tabTitleField.stringValue = config.tabTitleFormat
         resizeStepField.stringValue = String(Int(config.resizeStep))
@@ -1228,6 +1232,7 @@ final class ConfigWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         config.tabHeight = max(16, number(tabHeightField, or: defaults.tabHeight))
         config.tiledTabs = isOn(tiledTabsSwitch)
         config.moveAcrossDesktops = isOn(moveAcrossSwitch)
+        config.tileOnSend = isOn(tileOnSendSwitch)
         config.tabWidth = max(60, number(tabWidthField, or: defaults.tabWidth))
         config.tabTitleFormat = tabTitleField.stringValue.isEmpty ? defaults.tabTitleFormat : tabTitleField.stringValue
         config.resizeStep = max(1, number(resizeStepField, or: defaults.resizeStep))

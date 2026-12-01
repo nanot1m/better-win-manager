@@ -121,8 +121,12 @@ final class StatusBar {
     private func syncMenuChips() {
         guard config.menuBarChips, let main = NSScreen.main else { menuChips = nil; return }
         let wanted = config.menuBarChipStyle
-        if menuChipsStyle == wanted, menuChips != nil { return }
+        // The chips belong to the main screen; when another display takes over (a dock swap), a view still bound
+        // to the old screen lists the desktops of a display that is gone and shows nothing.
+        let display = main.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        if menuChipsStyle == wanted, menuChipsDisplay == display, menuChips != nil { return }
         menuChipsStyle = wanted
+        menuChipsDisplay = display
         switch wanted {
         case "dots": menuChips = MenuBarDesktopsView(screen: main, context: context, style: .dots)
         case "pill": menuChips = MenuBarDesktopsView(screen: main, context: context, style: .pill)
@@ -132,6 +136,7 @@ final class StatusBar {
         (menuChips as? MenuBarDesktopsView)?.onSizeChange = { [weak self] in self?.onMenuChipsChange?() }
     }
     private var menuChipsStyle = ""
+    private var menuChipsDisplay: CGDirectDisplayID?
 
     /// The desktop chips for the system menu bar: the main screen's desktops, drawn flat in system colours. The
     /// app embeds the view in its status item and is told when it changed size.
@@ -188,6 +193,7 @@ final class StatusBar {
     }
 
     private func rebuild() {
+        syncMenuChips()
         windows.forEach { $0.orderOut(nil) }
         windows = []
         widgets.values.forEach { $0.dropViews() }

@@ -30,6 +30,7 @@ Colours are `RRGGBB` or `RRGGBBAA`, no `#`. Sizes are points.
 | `tabHeight` / `tabWidth` | 30 / 240 | Thickness of the tab strip (its height on top, its width on the left, where tabs read sideways), and the longest a tab gets; the windows get the rest |
 | `tabTitleFormat` | `{app} — {title}` | Tab label; `{app}` and `{title}` are replaced |
 | `moveAcrossDesktops` | false | Move left/right on the outermost column carries the window to the previous/next desktop and follows it; off, the move cycles the column width |
+| `tileOnSend` | false | A floating window sent to another desktop is tiled there, as a tiled one is; off, it floats on where it lands |
 | `zenMaxWidth` | 1600 | Zen mode: the widest the one window shown gets; 0 for the whole screen |
 | `zenHidesBar` | false | Zen mode also hides the status bar on that screen, the window taking its room |
 | `zenBackground` | blank | Drawn under the zen window, fading in and out: a hex colour, a path to a picture, or blank for the wallpaper |

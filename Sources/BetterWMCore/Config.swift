@@ -69,6 +69,8 @@ public struct Config {
     public var zenBackground: String = ""
     /// Move left/right at the edge of the grid: carry the window to the neighbouring desktop instead of cycling its width.
     public var moveAcrossDesktops: Bool = false
+    /// A floating window sent to another desktop is tiled there, as a tiled one is, instead of floating on.
+    public var tileOnSend: Bool = false
     /// How much the grow and shrink actions change a window, in points.
     public var resizeStep: CGFloat = 40
     /// Screens narrower than this start in stacked mode (0 = never). Handy for a laptop panel next to a big display.
@@ -430,6 +432,8 @@ public struct Config {
         zenBackground = \(zenBackground)
         # Move left/right at the grid's edge carries the window to the previous/next desktop instead of cycling its width.
         moveAcrossDesktops = \(moveAcrossDesktops)
+        # A floating window sent to another desktop is tiled there instead of staying floating.
+        tileOnSend = \(tileOnSend)
         # How much the grow and shrink actions change the focused window, in points.
         resizeStep = \(num(resizeStep))
 
@@ -609,6 +613,7 @@ public struct Config {
             case "zenHidesBar": cfg.zenHidesBar = ["true", "yes", "1", "on"].contains(value.lowercased())
             case "zenBackground": cfg.zenBackground = value
             case "moveAcrossDesktops": cfg.moveAcrossDesktops = ["true", "yes", "1", "on"].contains(value.lowercased())
+            case "tileOnSend": cfg.tileOnSend = ["true", "yes", "1", "on"].contains(value.lowercased())
             case "resizeStep": cfg.resizeStep = Double(value).map { CGFloat($0) } ?? cfg.resizeStep
             case "stackScreensNarrowerThan": cfg.stackScreensNarrowerThan = Double(value).map { CGFloat($0) } ?? cfg.stackScreensNarrowerThan
             case "animateLayout": break  // removed: Accessibility-driven frame animation was too laggy
