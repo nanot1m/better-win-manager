@@ -674,11 +674,16 @@ final class BarView: NSView {
         } else {
             cat.gap = nil
         }
-        // Tab strips sharing the row take a stretch of the middle; the cats keep to the larger stretch beside them.
+        // Tab strips sharing the row are crossed through portals, like the notch. A strip at either end of the
+        // free middle leaves no room beyond it to come out into; the middle just ends at the strip instead.
+        var portals: [ClosedRange<CGFloat>] = []
         if let r = reservedSpan {
-            let leftRoom = (r.lowerBound - 16) - freeStart, rightRoom = freeEnd - (r.upperBound + 16)
-            if leftRoom >= rightRoom { freeEnd = min(freeEnd, r.lowerBound - 16) } else { freeStart = max(freeStart, r.upperBound + 16) }
+            let g = (r.lowerBound - 4)...(r.upperBound + 4)
+            if g.lowerBound <= freeStart + 40 { freeStart = max(freeStart, g.upperBound) }
+            else if g.upperBound >= freeEnd - 40 { freeEnd = min(freeEnd, g.lowerBound) }
+            else { portals = [g] }
         }
+        cat.extraGaps = portals
         cat.roam = freeStart...max(freeStart, freeEnd)
     }
 

@@ -103,18 +103,30 @@ final class BarCat: NSView {
 
     /// The notch, in this view's coordinates, with a little breathing room. Cats cross it through a pair of
     /// portals: whatever part of a cat has entered one edge comes out of the other.
-    var gap: ClosedRange<CGFloat>? {
-        didSet {
-            guard let g = gap else { portalLeft.isHidden = true; portalRight.isHidden = true; return }
-            portalLeft.isHidden = false; portalRight.isHidden = false
-            let h = max(10, bounds.height - 6), w: CGFloat = 10
-            portalLeft.frame = NSRect(x: g.lowerBound - w / 2, y: (bounds.height - h) / 2, width: w, height: h)
-            portalRight.frame = NSRect(x: g.upperBound - w / 2, y: (bounds.height - h) / 2, width: w, height: h)
+    var gap: ClosedRange<CGFloat>? { didSet { if gap != oldValue { rebuildPortals() } } }
+    /// Further stretches crossed the same way: the tab strips sharing the bar's row.
+    var extraGaps: [ClosedRange<CGFloat>] = [] { didSet { if extraGaps != oldValue { rebuildPortals() } } }
+    private var gaps: [ClosedRange<CGFloat>] { ([gap].compactMap { $0 } + extraGaps).sorted { $0.lowerBound < $1.lowerBound } }
+    private var portals: [(left: PortalView, right: PortalView)] = []
+    private var portalsLit = false
+
+    private func rebuildPortals() {
+        for p in portals { p.left.removeFromSuperview(); p.right.removeFromSuperview() }
+        let h = max(10, bounds.height - 6), w: CGFloat = 10
+        portals = gaps.map { g in
+            let l = PortalView(color: NSColor(srgbRed: 0.25, green: 0.6, blue: 1, alpha: 1))
+            let r = PortalView(color: NSColor(srgbRed: 1, green: 0.6, blue: 0.15, alpha: 1))
+            l.frame = NSRect(x: g.lowerBound - w / 2, y: (bounds.height - h) / 2, width: w, height: h)
+            r.frame = NSRect(x: g.upperBound - w / 2, y: (bounds.height - h) / 2, width: w, height: h)
+            for p in [l, r] { p.alphaValue = portalsLit ? 1 : 0; addSubview(p, positioned: .below, relativeTo: nil) }
+            return (l, r)
         }
     }
-    private let portalLeft = PortalView(color: NSColor(srgbRed: 0.25, green: 0.6, blue: 1, alpha: 1))
-    private let portalRight = PortalView(color: NSColor(srgbRed: 1, green: 0.6, blue: 0.15, alpha: 1))
-    private var portalsLit = false
+
+    /// The gap a span of the row overlaps, if any.
+    private func gap(touching x: CGFloat, width w: CGFloat) -> ClosedRange<CGFloat>? {
+        gaps.first { x < $0.upperBound && x + w > $0.lowerBound }
+    }
 
     /// Horizontal range the cats may roam, in this view's coordinates; set by the bar after layout.
     var roam: ClosedRange<CGFloat> = 0...0 {
@@ -135,7 +147,6 @@ final class BarCat: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        for p in [portalLeft, portalRight] { p.isHidden = true; addSubview(p) }
         timer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in self?.step() }
     }
 
@@ -201,8 +212,8 @@ final class BarCat: NSView {
             cat.x = CGFloat.random(in: roam.lowerBound...max(roam.lowerBound, roam.upperBound - cat.size.width))
             cat.direction = Bool.random() ? 1 : -1
             // Cats pass in front of the portals, so the oval frames the clipped edge rather than covering it.
-            addSubview(cat.sprite, positioned: .above, relativeTo: portalRight)
-            addSubview(cat.ghost, positioned: .above, relativeTo: portalRight)
+            addSubview(cat.sprite)
+            addSubview(cat.ghost)
             cats.append(cat)
         }
         clampAll()
@@ -211,24 +222,28 @@ final class BarCat: NSView {
     /// A cat whose left edge has passed the left portal (or right edge the right one) is entirely inside the
     /// notch, so it pops out on the other side.
     private func crossGap(_ c: Cat) {
-        guard let g = gap else { return }
-        let width = g.upperBound - g.lowerBound
-        if c.direction > 0, c.x >= g.lowerBound, c.x < g.upperBound { c.x += width }
-        else if c.direction < 0, c.x + c.size.width <= g.upperBound, c.x + c.size.width > g.lowerBound { c.x -= width }
+        for g in gaps {
+            let width = g.upperBound - g.lowerBound
+            if c.direction > 0, c.x >= g.lowerBound, c.x < g.upperBound { c.x += width; return }
+            if c.direction < 0, c.x + c.size.width <= g.upperBound, c.x + c.size.width > g.lowerBound { c.x -= width; return }
+        }
     }
 
     /// Resting spots must not straddle the notch; nudge to the nearer side.
     private func settleOutsideGap(_ c: Cat) {
-        guard let g = gap, c.x < g.upperBound, c.x + c.size.width > g.lowerBound else { return }
-        let mid = (g.lowerBound + g.upperBound) / 2
-        c.x = c.x + c.size.width / 2 < mid ? g.lowerBound - c.size.width : g.upperBound
+        // Out of one gap a cat may land in the next (a strip beside the notch); settle until it is clear of all.
+        for _ in 0...gaps.count {
+            guard let g = gap(touching: c.x, width: c.size.width) else { return }
+            let mid = (g.lowerBound + g.upperBound) / 2
+            c.x = c.x + c.size.width / 2 < mid ? g.lowerBound - c.size.width : g.upperBound
+        }
     }
 
     /// Positions sprites, splitting a cat that is part-way through the portals across both edges.
     private func place(_ c: Cat) {
         let y = baseline(for: c), w = c.size.width
         // Crossing a portal is a leap; the cat keeps moving underneath and lands back in its stride.
-        let inGap = gap.map { c.x < $0.upperBound && c.x + w > $0.lowerBound } ?? false
+        let inGap = gap(touching: c.x, width: w) != nil
         if inGap, c.sheet != nil, pokes[ObjectIdentifier(c)] == nil, c.mode == .walk || c.mode == .run {
             c.modeBeforeJump = c.mode
             c.mode = .jump
@@ -237,9 +252,9 @@ final class BarCat: NSView {
             c.modeBeforeJump = nil
         }
         // Entirely inside the notch (a slot or a layout change put it there): it has effectively crossed.
-        if let g = gap, c.x >= g.lowerBound, c.x + w <= g.upperBound { settleOutsideGap(c) }
+        if let g = gap(touching: c.x, width: w), c.x >= g.lowerBound, c.x + w <= g.upperBound { settleOutsideGap(c) }
         c.sprite.frame.origin = NSPoint(x: c.x, y: y)
-        guard let g = gap, c.x < g.upperBound, c.x + w > g.lowerBound else {
+        guard let g = gap(touching: c.x, width: w) else {
             c.clip(c.sprite, to: nil)
             c.ghost.isHidden = true
             return
@@ -248,13 +263,13 @@ final class BarCat: NSView {
         c.ghost.isHidden = false
         if c.x < g.lowerBound {
             // Entering from the left: the head is already coming out of the right portal.
-            let inside = g.lowerBound - c.x
+            let inside = min(max(g.lowerBound - c.x, 0), w)
             c.clip(c.sprite, to: 0...inside)
             c.ghost.frame.origin = NSPoint(x: c.x + width, y: y)
             c.clip(c.ghost, to: inside...w)
         } else {
             // Entering from the right: the part past the right portal shows left of the left one.
-            let inside = g.upperBound - c.x
+            let inside = min(max(g.upperBound - c.x, 0), w)
             c.clip(c.sprite, to: inside...w)
             c.ghost.frame.origin = NSPoint(x: c.x - width, y: y)
             c.clip(c.ghost, to: 0...inside)
@@ -262,14 +277,13 @@ final class BarCat: NSView {
     }
 
     private func updatePortals() {
-        guard gap != nil else { return }
+        guard !portals.isEmpty else { return }
         let lit = cats.contains { !$0.ghost.isHidden }
         guard lit != portalsLit else { return }
         portalsLit = lit
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = lit ? 0.15 : 0.5
-            portalLeft.animator().alphaValue = lit ? 1 : 0
-            portalRight.animator().alphaValue = lit ? 1 : 0
+            for p in portals { p.left.animator().alphaValue = lit ? 1 : 0; p.right.animator().alphaValue = lit ? 1 : 0 }
         }
     }
 
@@ -410,7 +424,7 @@ final class BarCat: NSView {
         for (i, c) in cats.enumerated() where !isPetted(c) && isHunting(c) {
             var slot = px + (CGFloat(i) - (n - 1) / 2) * (c.size.width + 4)
             // Slots never sit in the notch: push them to the pointer's side of it.
-            if let g = gap, slot + c.size.width / 2 > g.lowerBound, slot - c.size.width / 2 < g.upperBound {
+            if let g = gap(touching: slot - c.size.width / 2, width: c.size.width) {
                 slot = px < (g.lowerBound + g.upperBound) / 2 ? g.lowerBound - c.size.width / 2 - 2 : g.upperBound + c.size.width / 2 + 2
             }
             let target = slot - c.size.width / 2
@@ -516,7 +530,7 @@ final class BarCat: NSView {
         switch c.mode {
         case .walk, .run, .jump:
             move(c, by: (c.mode == .run || c.modeBeforeJump == .run) ? 5 : 2)
-            let inGap = gap.map { c.x < $0.upperBound && c.x + c.size.width > $0.lowerBound } ?? false
+            let inGap = gap(touching: c.x, width: c.size.width) != nil
             if c.mode == .walk, !inGap, tick % 8 == 0 { decide(c) }
             else if c.mode == .run, Date() >= c.modeUntil { c.enter(.walk) }
         default: break
@@ -526,7 +540,7 @@ final class BarCat: NSView {
     /// Portal poking: (turns left, resting x). The cat darts a little way into the portal and back out.
     private var pokes: [ObjectIdentifier: (turns: Int, home: CGFloat, since: Date)] = [:]
     private func stepPoke(_ c: Cat) -> Bool {
-        guard let g = gap, var poke = pokes[ObjectIdentifier(c)] else { return false }
+        guard var poke = pokes[ObjectIdentifier(c)], let g = gap(touching: c.x - 16, width: c.size.width + 32) else { return false }
         // A poke that drags on (a cat pinned by something else) is abandoned rather than looped forever.
         if Date().timeIntervalSince(poke.since) > 6 {
             pokes[ObjectIdentifier(c)] = nil
@@ -618,11 +632,12 @@ final class BarCat: NSView {
         if cats.count >= 3, case .free = scene {
             options.append((c.affection * p.clingy * 0.2 + 0.03, { self.startFollow(leader: c) }))
         }
-        if let g = gap, p.playful > 1.05, c.boredom > 0.3 {
+        if p.playful > 1.05, c.boredom > 0.3 {
             // A playful cat near a portal pokes its head in and out a few times before going through.
-            let nearLeft = abs(c.x + c.size.width - g.lowerBound) < 30 && c.direction > 0
-            let nearRight = abs(c.x - g.upperBound) < 30 && c.direction < 0
-            if nearLeft || nearRight { options.append((0.9 * p.playful, { self.pokes[ObjectIdentifier(c)] = (3, c.x, Date()) })) }
+            let near = gaps.contains { g in
+                (abs(c.x + c.size.width - g.lowerBound) < 30 && c.direction > 0) || (abs(c.x - g.upperBound) < 30 && c.direction < 0)
+            }
+            if near { options.append((0.9 * p.playful, { self.pokes[ObjectIdentifier(c)] = (3, c.x, Date()) })) }
         }
         let total = options.reduce(0) { $0 + $1.weight }
         var r = Double.random(in: 0..<total)
@@ -664,7 +679,7 @@ final class BarCat: NSView {
         var target = min(max(rawTarget, roam.lowerBound), max(roam.lowerBound, roam.upperBound - c.size.width))
         // Nowhere to stand inside the notch: a target there becomes the nearer edge, otherwise the cat would
         // cross, get pulled back, and oscillate at the portal mouth forever.
-        if let g = gap, target + c.size.width > g.lowerBound, target < g.upperBound {
+        if let g = gap(touching: target, width: c.size.width) {
             target = target + c.size.width / 2 < (g.lowerBound + g.upperBound) / 2 ? g.lowerBound - c.size.width : g.upperBound
         }
         let delta = target - c.x

@@ -1969,7 +1969,7 @@ final class WindowManager {
     /// When each strip's front tab first wanted to go grey. During a switch focus is lost and regained within a
     /// few frames, and a tab that followed every flip blinked between its two colours; grey waits this long.
     private var greyWantedSince: [WindowID: Date] = [:]
-    private let greyDelay: TimeInterval = 0.25
+    private let greyDelay: TimeInterval = 0.1
 
     private func settledInactive(_ front: WindowID?, _ wanted: Bool) -> Bool {
         guard let front else { return wanted }

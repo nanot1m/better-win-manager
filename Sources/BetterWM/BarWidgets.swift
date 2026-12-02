@@ -19,6 +19,7 @@ struct BarStyle {
 protocol BarFreeView: NSView {
     var roam: ClosedRange<CGFloat> { get set }
     var gap: ClosedRange<CGFloat>? { get set }
+    var extraGaps: [ClosedRange<CGFloat>] { get set }
 }
 
 /// What the left-side widgets ask of the window manager, and what they tell it.

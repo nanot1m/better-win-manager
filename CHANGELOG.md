@@ -6,6 +6,14 @@ Config (`config.conf`) and layout state (`state.json`) are versioned and migrate
 
 ## [Unreleased]
 
+## [0.58.1] - 2026-12-02
+
+### Fixed
+- A tab turns grey a tenth of a second after losing focus rather than a quarter; the longer hold read as lag when switching focus.
+
+### Changed
+- With the tabs in the bar's row, the cats roam the whole free middle again and cross the tab strips through portals, as they cross the notch, instead of being kept to one side of them.
+
 ## [0.58.0] - 2026-12-01
 
 ### Added
