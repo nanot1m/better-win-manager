@@ -1963,8 +1963,8 @@ final class WindowManager {
     private var tabStrips: [TabStripWindow] = []
     /// Where the bar lets tab strips stand on a screen when they share its row; set by the app from the bar.
     var barTabSpans: (NSScreen) -> [ClosedRange<CGFloat>] = { _ in [] }
-    /// Tells the bar which stretch of its row the strips cover on a screen, so its cats keep off them.
-    var barReserveTabRow: (NSScreen, ClosedRange<CGFloat>?) -> Void = { _, _ in }
+    /// Tells the bar which stretches of its row the strips cover on a screen, so its cats cross them as portals.
+    var barReserveTabRow: (NSScreen, [ClosedRange<CGFloat>]) -> Void = { _, _ in }
 
     /// When each strip's front tab first wanted to go grey. During a switch focus is lost and regained within a
     /// few frames, and a tab that followed every flip blinked between its two colours; grey waits this long.
@@ -1974,6 +1974,8 @@ final class WindowManager {
     private func settledInactive(_ front: WindowID?, _ wanted: Bool) -> Bool {
         guard let front else { return wanted }
         guard wanted else { greyWantedSince[front] = nil; return false }
+        // Focus that moved to another window is settled; only focus gone from every window may be a blink.
+        if (intendedFront.map(\.id) ?? focusRing.currentWindowID ?? system.focused?.windowID) != nil { greyWantedSince[front] = nil; return true }
         let since = greyWantedSince[front] ?? Date()
         greyWantedSince[front] = since
         let waited = Date().timeIntervalSince(since)
@@ -2035,8 +2037,8 @@ final class WindowManager {
         // front window is the first in z-order.
         // The tabs show while the ring does: no ring (nothing focused and no window to mark) means no tabs either.
         let ringGone = config.focusRing && !focusRing.isUp
-        var rowTaken: [NSScreen: ClosedRange<CGFloat>] = [:]
-        defer { if config.tabsInBar { for s in NSScreen.screens { barReserveTabRow(s, rowTaken[s]) } } }
+        var rowTaken: [NSScreen: [ClosedRange<CGFloat>]] = [:]
+        defer { if config.tabsInBar { for s in NSScreen.screens { barReserveTabRow(s, rowTaken[s] ?? []) } } }
         for (i, s) in tabStrips.enumerated() {
             guard i < needed.count, !ringGone else { s.hide(); continue }
             var (frame, items, side, stacked) = needed[i]
@@ -2050,7 +2052,9 @@ final class WindowManager {
             let frontmostPid = NSWorkspace.shared.frontmostApplication?.processIdentifier
             let appFront = frontmostPid.flatMap { p in zOrder.first { system.pid(of: $0) == p } }
             let top = zOrder.first(where: ids.contains)
-            if let p = intendedFront, p.until < Date() || focused == p.id { intendedFront = nil }
+            // Confirmed focus ends the intent, but not within its first moments: a stale snapshot can still
+            // name the previous window right after the switch and would swing the tabs back for a frame.
+            if let p = intendedFront, p.until < Date() || (focused == p.id && Date() > p.until.addingTimeInterval(-3.85)) { intendedFront = nil }
             let intended = intendedFront.flatMap { ids.contains($0.id) ? $0.id : nil }
             // The focused window outranks the z-order: right after a tab switch the order still names the old
             // front for a few frames, and following it made the new tab flash back to the old one.
@@ -2058,7 +2062,11 @@ final class WindowManager {
             let focusedInFront: WindowID? = focusedHere.flatMap { system.pid(of: $0) == frontmostPid ? $0 : nil }
             let topInFront: WindowID? = top.flatMap { $0 == appFront ? $0 : nil }
             let front: WindowID? = intended ?? focusedInFront ?? topInFront ?? focusedHere ?? top
-            let frontFocused = front == intended || front == focused || front == appFront
+            // A window's own tab follows the window we mean to focus, or the ringed one; the window order lags a
+            // few frames behind a switch and would keep the old tab lit meanwhile. A stack's strip still takes
+            // the app's front window, which names the new tab before Accessibility confirms the focus.
+            let meant = intendedFront.map(\.id) ?? focused
+            let frontFocused = stacked ? (front == intended || front == focused || front == appFront) : front == meant
             // No ring on the front window (focus is on a floating window ringed instead): the strip, which would
             // hang loose over the ring's gap, moves over it to touch its window.
             if config.tabsInBar {
@@ -2073,7 +2081,7 @@ final class WindowManager {
                 let maxX = min(frame.maxX, span.upperBound, minX + needed)
                 guard maxX - minX > 40 else { s.hide(); continue }
                 frame = CGRect(x: minX, y: frame.minY, width: maxX - minX, height: frame.height)
-                if let screen { rowTaken[screen] = rowTaken[screen].map { min($0.lowerBound, minX)...max($0.upperBound, maxX) } ?? minX...maxX }
+                if let screen { rowTaken[screen, default: []].append(minX...maxX) }
             } else if let front, !frontFocused, focusRing.ringedWindow != front {
                 let d = config.focusRingOutset + config.tileInset
                 switch side {

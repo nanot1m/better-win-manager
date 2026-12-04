@@ -109,11 +109,11 @@ final class StatusBar {
         return [(x + free.lowerBound)...(x + notch.lowerBound), (x + notch.upperBound)...(x + free.upperBound)]
     }
 
-    /// The strips sharing the row on `screen` cover `span` (screen x, AX coordinates); nil when none do.
-    func reserveTabRow(_ span: ClosedRange<CGFloat>?, on screen: NSScreen) {
+    /// The strips sharing the row on `screen` cover `spans` (screen x, AX coordinates), one per strip.
+    func reserveTabRow(_ spans: [ClosedRange<CGFloat>], on screen: NSScreen) {
         guard let w = windows.first(where: { $0.targetScreen == screen }) else { return }
         let x = w.frame.minX
-        w.view.reservedSpan = span.map { ($0.lowerBound - x)...($0.upperBound - x) }
+        w.view.reservedSpans = spans.map { ($0.lowerBound - x)...($0.upperBound - x) }.sorted { $0.lowerBound < $1.lowerBound }
     }
 
     func insets(for screen: NSScreen) -> (top: CGFloat, bottom: CGFloat) {
@@ -521,8 +521,8 @@ final class BarView: NSView {
     private(set) var freeSpan: ClosedRange<CGFloat> = 0...0
     /// The notch's stretch of the row, in the view's coordinates, where nothing may stand; nil without a notch.
     private(set) var notchSpan: ClosedRange<CGFloat>?
-    /// The stretch of the row the tab strips occupy, in the view's coordinates; nil when none do.
-    var reservedSpan: ClosedRange<CGFloat>? { didSet { if reservedSpan != oldValue { needsLayout = true } } }
+    /// The stretches of the row the tab strips occupy, in the view's coordinates, one per strip.
+    var reservedSpans: [ClosedRange<CGFloat>] = [] { didSet { if reservedSpans != oldValue { needsLayout = true } } }
     /// Whether cats roam this bar; the strips then leave them a stretch at the right end of the middle.
     var hasCats: Bool { free != nil }
     private var leftLeading: NSLayoutConstraint!
@@ -658,30 +658,31 @@ final class BarView: NSView {
         }
         freeSpan = freeStart...max(freeStart, freeEnd)
         guard let cat = free else { return }
-        // The cats roam whatever is free; the notch in between is crossed through portals rather than avoided.
+        // The cats roam whatever is free. The notch and the tab strips sharing the row are crossed through portals
+        // rather than avoided, except that a stretch too short to stand in, between two of them or against an
+        // end of the middle, is not worth coming out into: such obstacles count as one, or end the middle.
+        let room: CGFloat = 70
+        var obstacles: [(range: ClosedRange<CGFloat>, notch: Bool)] = reservedSpans.map { (($0.lowerBound - 4)...($0.upperBound + 4), false) }
         if avoidNotch, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
-            let notchLeft = l.maxX - screen.frame.minX - margin - 8, notchRight = r.minX - screen.frame.minX - margin + 8
-            if notchPortals, freeStart < notchLeft - 70 {
-                cat.gap = notchLeft...notchRight
-            } else if notchPortals {
-                // No room left of the notch at all: the cats live on the right of it.
-                cat.gap = nil
-                freeStart = max(freeStart, notchRight)
-            } else {
-                cat.gap = nil
-                freeEnd = min(freeEnd, notchLeft)
-            }
-        } else {
-            cat.gap = nil
+            let notch = (l.maxX - screen.frame.minX - margin - 8)...(r.minX - screen.frame.minX - margin + 8)
+            if notchPortals { obstacles.append((notch, true)) } else { freeEnd = min(freeEnd, notch.lowerBound) }
         }
-        // Tab strips sharing the row are crossed through portals, like the notch. A strip at either end of the
-        // free middle leaves no room beyond it to come out into; the middle just ends at the strip instead.
+        obstacles.sort { $0.range.lowerBound < $1.range.lowerBound }
+        var merged: [(range: ClosedRange<CGFloat>, notch: Bool)] = []
+        for o in obstacles {
+            if let last = merged.last, o.range.lowerBound - last.range.upperBound < room {
+                merged[merged.count - 1] = (last.range.lowerBound...max(last.range.upperBound, o.range.upperBound), last.notch || o.notch)
+            } else {
+                merged.append(o)
+            }
+        }
+        cat.gap = nil
         var portals: [ClosedRange<CGFloat>] = []
-        if let r = reservedSpan {
-            let g = (r.lowerBound - 4)...(r.upperBound + 4)
-            if g.lowerBound <= freeStart + 40 { freeStart = max(freeStart, g.upperBound) }
-            else if g.upperBound >= freeEnd - 40 { freeEnd = min(freeEnd, g.lowerBound) }
-            else { portals = [g] }
+        for o in merged {
+            if o.range.lowerBound < freeStart + room { freeStart = max(freeStart, o.range.upperBound) }
+            else if o.range.upperBound > freeEnd - room { freeEnd = min(freeEnd, o.range.lowerBound) }
+            else if o.notch { cat.gap = o.range }
+            else { portals.append(o.range) }
         }
         cat.extraGaps = portals
         cat.roam = freeStart...max(freeStart, freeEnd)

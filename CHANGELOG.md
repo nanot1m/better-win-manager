@@ -6,6 +6,13 @@ Config (`config.conf`) and layout state (`state.json`) are versioned and migrate
 
 ## [Unreleased]
 
+## [0.58.2] - 2026-12-04
+
+### Fixed
+- The cats no longer squeeze into a stretch too short to stand in between the notch and a tab strip, or between the desktop chips and a strip: such neighbours count as one portal, or end the cats' range.
+- With the tabs in the bar's row on a columns desktop, each window's strip is a portal of its own for the cats, so they roam the stretches between strips too; the strips used to count as one block.
+- Tabs above tiled windows now change colour the moment focus moves: the old tab used to stay lit while the window order caught up, and then wait out the grey hold, so the switch looked laggy. The hold against blinking now applies only when no window has focus at all.
+
 ## [0.58.1] - 2026-12-02
 
 ### Fixed

@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bar = StatusBar(config: config)
         manager.system.barInsets = { [weak self] screen in self?.bar.insets(for: screen) ?? (0, 0) }
         manager.barTabSpans = { [weak self] screen in self?.bar.tabSpans(for: screen) ?? [] }
-        manager.barReserveTabRow = { [weak self] screen, span in self?.bar.reserveTabRow(span, on: screen) }
+        manager.barReserveTabRow = { [weak self] screen, spans in self?.bar.reserveTabRow(spans, on: screen) }
         bar.onLayoutChange = { [weak self] in self?.manager.apply() }
         bar.onSelectDesktop = { [weak self] in self?.manager.switchDesktop($0) }
         bar.onSelectFullscreen = { [weak self] in self?.manager.showFullscreenSpace($0) }
