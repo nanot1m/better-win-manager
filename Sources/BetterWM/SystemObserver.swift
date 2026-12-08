@@ -71,7 +71,9 @@ final class SystemObserver {
             // The status bar is anchored to a screen edge; tiled windows keep clear of it.
             let insets = barInsets(s)
             let barBottom = s.frame.toCocoa().minY + insets.top
-            if insets.top > 0, area.minY < barBottom {
+            if insets.top > 0 {
+                // Tiles start right under a top bar, wherever the visible frame begins: on a notched display it
+                // starts under the notch even with the menu bar hidden, which left a gap below the bar.
                 area.size.height -= barBottom - area.minY
                 area.origin.y = barBottom
             } else if insets.top == 0, area.minY <= s.frame.toCocoa().minY {

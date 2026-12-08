@@ -119,9 +119,7 @@ final class StatusBar {
     func insets(for screen: NSScreen) -> (top: CGFloat, bottom: CGFloat) {
         guard config.bar, !hiddenForZen(screen) else { return (0, 0) }
         let room = config.barTopOffset + height(for: screen)
-        // Measured from the screen's edge: a shown system menu bar above a top bar counts too.
-        let menuBar = max(0, screen.frame.maxY - screen.visibleFrame.maxY)
-        return config.barAtBottom ? (0, room) : (room + menuBar, 0)
+        return config.barAtBottom ? (0, room) : (room, 0)
     }
 
     /// Dev aid: opens the sound popover on the first bar.
@@ -225,9 +223,9 @@ final class StatusBar {
         guard config.bar else { onLayoutChange?(); return }
         for screen in NSScreen.screens {
             let h = height(for: screen), m = config.barMargin
-            // At the bottom the bar stands on the visible frame, so it clears a Dock that is always shown; at the
-            // top it hangs from the visible frame too, so a system menu bar that is not set to hide stays above it.
-            let y = config.barAtBottom ? screen.visibleFrame.minY + config.barTopOffset : screen.visibleFrame.maxY - config.barTopOffset - h
+            // At the bottom the bar stands on the visible frame, so it clears a Dock that is always shown. At the top
+            // it hangs from the screen's edge: the visible frame starts under the notch even with the menu bar hidden.
+            let y = config.barAtBottom ? screen.visibleFrame.minY + config.barTopOffset : screen.frame.maxY - config.barTopOffset - h
             let frame = NSRect(x: screen.frame.minX + m, y: y, width: screen.frame.width - 2 * m, height: h)
             let w = BarWindow(frame: frame, screen: screen)
             // Behind the windows: under the tab strips too, above only the desktop and the zen backdrop.

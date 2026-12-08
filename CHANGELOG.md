@@ -6,6 +6,11 @@ Config (`config.conf`) and layout state (`state.json`) are versioned and migrate
 
 ## [Unreleased]
 
+## [0.58.4] - 2026-12-08
+
+### Fixed
+- The top bar is back at the screen's edge; 0.58.3 hung it from the visible frame, which on a notched display starts under the notch even with the menu bar hidden, so the bar dropped below the notch. Tiled windows now start exactly under the bar wherever the visible frame begins, which closes the gap that kept tabs sharing the bar's row out of it on such displays.
+
 ## [0.58.3] - 2026-12-08
 
 ### Fixed
