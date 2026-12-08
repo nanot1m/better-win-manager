@@ -346,7 +346,8 @@ public struct GridGeometry {
         case .tabsRight: r.size.width += o
         default: break
         }
-        let room = config.ringButtonsRoom(tabsAbove: stripSide == .tabsTop)
+        // Tabs in the bar's row are tabs above the window too: the ring buttons stand on them, so no extra room.
+        let room = config.ringButtonsRoom(tabsAbove: stripSide == .tabsTop || (config.tabsInBar && grid.mode != .stacked || config.tabsInBar && config.stackStyle == .tabsTop))
         r.origin.y += room
         r.size.height -= room
         return r

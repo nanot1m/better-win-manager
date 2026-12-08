@@ -6,6 +6,12 @@ Config (`config.conf`) and layout state (`state.json`) are versioned and migrate
 
 ## [Unreleased]
 
+## [0.58.3] - 2026-12-08
+
+### Fixed
+- With the tabs in the bar's row and the ring's action buttons on, tiled windows no longer start a buttons' height below the bar with the tabs stranded in that gap: the buttons stand on the tabs as they do with a tab row, so no room is kept.
+- With the system menu bar not set to hide, the top bar now sits right under it and tiled windows start right under the bar; the bar used to be placed under the menu bar at the screen's edge while tiles started lower, leaving a gap where tabs sharing the bar's row ended up instead of in the bar.
+
 ## [0.58.2] - 2026-12-04
 
 ### Fixed
