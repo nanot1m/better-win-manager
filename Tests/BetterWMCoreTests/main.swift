@@ -1078,6 +1078,38 @@ let tests: [(String, () -> Void)] = [
             expect(false, #function, #line)
         }
     }),
+    ("updateToolDrainsLargeOutput", {
+        do {
+            try runUpdateTool("/bin/sh", ["-c", """
+                head -c 1048576 /dev/zero
+                echo diagnostic >&2
+                head -c 1048576 /dev/zero >&2
+                exit 7
+                """], timeout: 5)
+            expect(false, "expected failure", #line)
+        } catch {
+            expect((error as NSError).code == 7, error.localizedDescription, #line)
+            expect(error.localizedDescription.hasPrefix("sh failed: diagnostic"), "stderr", #line)
+            expect(error.localizedDescription.utf8.count < 66000, "bounded stderr", #line)
+        }
+    }),
+    ("updateToolReapsUnresponsiveChild", {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let start = DispatchTime.now()
+        do {
+            try runUpdateTool("/bin/sh", ["-c", "trap '' TERM; echo $$ > \"$1\"; exec /bin/sleep 15", "test", file.path], timeout: 0.5)
+            expect(false, "expected timeout", #line)
+        } catch {
+            expect((error as NSError).code == ETIMEDOUT, error.localizedDescription, #line)
+            expect(DispatchTime.now() < start + 5, "bounded runtime", #line)
+            guard let text = try? String(contentsOf: file, encoding: .utf8),
+                  let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+                return expect(false, "missing child pid", #line)
+            }
+            expect(kill(pid, 0) == -1 && errno == ESRCH, "child reaped", #line)
+        }
+    }),
     ("firstVisitTilesInScreenOrder", t.testFirstVisitTilesInScreenOrder),
     ("noCommandsWhenAlreadyInPlace", t.testNoCommandsWhenAlreadyInPlace),
     ("arrivalAppendsOnRightByDefault", t.testArrivalAppendsOnRightByDefault),
