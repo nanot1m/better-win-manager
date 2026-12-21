@@ -150,7 +150,7 @@ class ValueWidget: BarWidget {
         for v in views {
             v.row.isHidden = r == nil
             guard let r else { continue }
-            v.label.stringValue = r.text
+            v.label.set(r.text)
             v.label.textColor = style.textColor
             if let s = r.symbol { v.icon.image = NSImage(systemSymbolName: s, accessibilityDescription: nil) }
             v.icon.contentTintColor = r.tint ?? style.textColor
@@ -236,7 +236,7 @@ final class ClockWidget: BarWidget {
     func render(_ style: BarStyle) {
         if formatter.dateFormat != style.config.barClockFormat { formatter.dateFormat = style.config.barClockFormat }
         let text = formatter.string(from: Date())
-        for l in labels { l.stringValue = text; l.textColor = style.textColor }
+        for l in labels { l.set(text); l.textColor = style.textColor }
     }
 }
 
@@ -282,7 +282,7 @@ final class KeyboardWidget: BarWidget {
     func render(_ style: BarStyle) {
         let text = InputSource.current()
         for l in labels {
-            l.stringValue = text
+            l.set(text)
             l.textColor = style.textColor
             l.layer?.backgroundColor = style.textColor.dimmed(0.12).cgColor
         }
@@ -321,7 +321,7 @@ final class MediaWidget: BarWidget {
             guard let np else { continue }
             v.button.image = NSImage(systemSymbolName: np.playing ? "pause.fill" : "play.fill", accessibilityDescription: np.playing ? "Pause" : "Play")
             v.button.contentTintColor = style.textColor
-            v.label.stringValue = np.text
+            v.label.set(np.text)
             v.label.toolTip = np.text
             v.label.textColor = style.textColor
         }
@@ -474,10 +474,10 @@ final class DesktopChipsView: NSStackView {
             // The desktop being worked on gets the accent; the one merely shown on this screen a lighter mark.
             let isCurrent = d == current && d == active
             let shownHere = d == current
-            c.number.attributedStringValue = NSAttributedString(string: "\(d + 1)", attributes: [
+            c.number.set(NSAttributedString(string: "\(d + 1)", attributes: [
                 .foregroundColor: isCurrent ? style.activeColor.contrastingText : style.textColor.dimmed(shownHere ? 1 : 0.7),
                 .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-            ])
+            ]))
             let glass = style.config.barChipStyle == "glass"
             if glass, Glass.makeView() != nil {
                 c.setGlass(true, tint: isCurrent ? style.activeColor : nil, clear: style.config.glassStyle == "clear")
@@ -504,10 +504,10 @@ final class DesktopChipsView: NSStackView {
         floatingChip.isHidden = floating.isEmpty
         guard !floating.isEmpty else { return }
         let holdsFocus = focused.map { f in floating.contains { $0.windows.contains(f) } } ?? false
-        floatingChip.number.attributedStringValue = NSAttributedString(string: "⧉", attributes: [
+        floatingChip.number.set(NSAttributedString(string: "⧉", attributes: [
             .foregroundColor: holdsFocus ? style.activeColor.contrastingText : style.textColor,
             .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-        ])
+        ]))
         if style.config.barChipStyle == "glass", Glass.makeView() != nil {
             floatingChip.setGlass(true, tint: holdsFocus ? style.activeColor : nil, clear: style.config.glassStyle == "clear")
             floatingChip.layer?.backgroundColor = nil
@@ -611,10 +611,10 @@ final class FullscreenWidget: BarWidget {
                 // Styled as the desktop chips are: the accent while this screen shows the Space, otherwise like a
                 // desktop that is not shown.
                 let isCurrent = spaces[i].space == shown
-                c.number.attributedStringValue = NSAttributedString(string: "⛶", attributes: [
+                c.number.set(NSAttributedString(string: "⛶", attributes: [
                     .foregroundColor: isCurrent ? style.activeColor.contrastingText : style.textColor.dimmed(0.7),
                     .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-                ])
+                ]))
                 if style.config.barChipStyle == "glass", Glass.makeView() != nil {
                     c.setGlass(true, tint: isCurrent ? style.activeColor : nil, clear: style.config.glassStyle == "clear")
                     c.layer?.backgroundColor = nil
@@ -652,7 +652,7 @@ final class TitleWidget: BarWidget {
         let title = focused?.title ?? ""
         let text = focused?.windowID.flatMap(context.tabLabel).map { BarView.formatTitle("{app}", app: $0, title: "", color: style.textColor) }
             ?? BarView.formatTitle(style.config.barTitleFormat, app: app, title: title, color: style.textColor)
-        for l in labels { l.attributedStringValue = text }
+        for l in labels { l.set(text) }
     }
 }
 
@@ -728,4 +728,10 @@ final class CatsWidget: BarWidget {
             }
         }
     }
+}
+
+extension NSTextField {
+    /// Assigning an equal value still invalidates the intrinsic size and re-measures the text next frame.
+    func set(_ text: String) { if stringValue != text { stringValue = text } }
+    func set(_ text: NSAttributedString) { if !attributedStringValue.isEqual(text) { attributedStringValue = text } }
 }

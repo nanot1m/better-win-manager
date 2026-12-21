@@ -9,12 +9,18 @@ enum Spaces {
     private static let handle = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
     private static let mainConnection: (@convention(c) () -> Int32)? = sym("CGSMainConnectionID")
     private static let currentSpace: (@convention(c) (Int32, CFString) -> SpaceID)? = sym("CGSManagedDisplayGetCurrentSpace")
-    private static let managedDisplaySpaces: (@convention(c) (Int32) -> CFArray?)? = sym("CGSCopyManagedDisplaySpaces")
-    private static let spacesForWindows: (@convention(c) (Int32, Int32, CFArray) -> CFArray?)? = sym("SLSCopySpacesForWindows")
+    private static let managedDisplaySpaces: (@convention(c) (Int32) -> Unmanaged<CFArray>?)? = sym("CGSCopyManagedDisplaySpaces")
+    private static let spacesForWindows: (@convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?)? = sym("SLSCopySpacesForWindows")
 
     private static func sym<T>(_ name: String) -> T? {
         guard let h = handle, let p = dlsym(h, name) else { return nil }
         return unsafeBitCast(p, to: T.self)
+    }
+
+    /// One dictionary per display, each with its "Spaces"; the Copy result is owned and released here.
+    private static func displaySpaces() -> [[String: Any]]? {
+        guard let cid = mainConnection?() else { return nil }
+        return managedDisplaySpaces?(cid)?.takeRetainedValue() as? [[String: Any]]
     }
 
     static func current(for screen: NSScreen) -> SpaceID {
@@ -40,7 +46,7 @@ enum Spaces {
     private static var lastTypes: (desktops: Set<SpaceID>, fullscreen: Set<SpaceID>)?
     private static func spaceTypes() -> (desktops: Set<SpaceID>, fullscreen: Set<SpaceID>)? {
         if let c = typesCache { return c }
-        guard let cid = mainConnection?(), let arr = managedDisplaySpaces?(cid) as? [[String: Any]] else { return lastTypes }
+        guard let arr = displaySpaces() else { return lastTypes }
         let all = arr.flatMap { $0["Spaces"] as? [[String: Any]] ?? [] }
         func ids(_ keep: (Int?) -> Bool) -> Set<SpaceID> { Set(all.filter { keep($0["type"] as? Int) }.compactMap { $0["id64"] as? SpaceID }) }
         let types = (desktops: ids { $0 == 0 }, fullscreen: ids { $0 != 0 })
@@ -76,7 +82,7 @@ enum Spaces {
 
     /// Fullscreen and split-view Spaces on the display showing `space`, in Mission Control order.
     static func fullscreenSpaces(alongside space: SpaceID) -> [SpaceID] {
-        guard let cid = mainConnection?(), let arr = managedDisplaySpaces?(cid) as? [[String: Any]] else { return [] }
+        guard let arr = displaySpaces() else { return [] }
         for display in arr {
             let spaces = display["Spaces"] as? [[String: Any]] ?? []
             guard spaces.contains(where: { ($0["id64"] as? SpaceID) == space }) else { continue }
@@ -87,7 +93,7 @@ enum Spaces {
 
     /// The user desktop on the display that holds `space`; the way back from a fullscreen Space there.
     static func desktopSpace(onDisplayOf space: SpaceID) -> SpaceID? {
-        guard let cid = mainConnection?(), let arr = managedDisplaySpaces?(cid) as? [[String: Any]] else { return nil }
+        guard let arr = displaySpaces() else { return nil }
         for display in arr {
             let spaces = display["Spaces"] as? [[String: Any]] ?? []
             guard spaces.contains(where: { ($0["id64"] as? SpaceID) == space }) else { continue }
@@ -98,7 +104,7 @@ enum Spaces {
 
     /// The Spaces either side of `space` in Mission Control order, on the display that holds it.
     static func neighbours(of space: SpaceID) -> (previous: SpaceID?, next: SpaceID?) {
-        guard let cid = mainConnection?(), let arr = managedDisplaySpaces?(cid) as? [[String: Any]] else { return (nil, nil) }
+        guard let arr = displaySpaces() else { return (nil, nil) }
         for display in arr {
             let ids = (display["Spaces"] as? [[String: Any]] ?? []).compactMap { $0["id64"] as? SpaceID }
             guard let i = ids.firstIndex(of: space) else { continue }
@@ -125,7 +131,7 @@ enum Spaces {
 
     static func spaces(of windowID: CGWindowID) -> [SpaceID] {
         guard let cid = mainConnection?(), let f = spacesForWindows else { return [] }
-        return (f(cid, 7, [NSNumber(value: windowID)] as CFArray) as? [SpaceID]) ?? []
+        return (f(cid, 7, [NSNumber(value: windowID)] as CFArray)?.takeRetainedValue() as? [SpaceID]) ?? []
     }
 
     /// Standard windows visible right now, i.e. on the active Spaces, front to back.

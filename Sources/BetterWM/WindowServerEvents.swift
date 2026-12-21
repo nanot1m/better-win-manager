@@ -19,8 +19,8 @@ final class WindowServerEvents {
     private static let mainConnection: (@convention(c) () -> Int32)? = sym("SLSMainConnectionID")
     private static let windowBounds: (@convention(c) (Int32, CGWindowID, UnsafeMutablePointer<CGRect>) -> CGError)? = sym("SLSGetWindowBounds")
     private static let moveWindow: (@convention(c) (Int32, CGWindowID, UnsafePointer<CGPoint>) -> CGError)? = sym("SLSMoveWindow")
-    private static let queryWindows: (@convention(c) (Int32, CFArray, UInt32) -> CFTypeRef?)? = sym("SLSWindowQueryWindows")
-    private static let queryCopyWindows: (@convention(c) (CFTypeRef) -> CFTypeRef?)? = sym("SLSWindowQueryResultCopyWindows")
+    private static let queryWindows: (@convention(c) (Int32, CFArray, UInt32) -> Unmanaged<CFTypeRef>?)? = sym("SLSWindowQueryWindows")
+    private static let queryCopyWindows: (@convention(c) (CFTypeRef) -> Unmanaged<CFTypeRef>?)? = sym("SLSWindowQueryResultCopyWindows")
     private static let iteratorCount: (@convention(c) (CFTypeRef) -> Int32)? = sym("SLSWindowIteratorGetCount")
     private static let iteratorAdvance: (@convention(c) (CFTypeRef) -> Bool)? = sym("SLSWindowIteratorAdvance")
     private static let iteratorCornerRadii: (@convention(c) (CFTypeRef) -> CFArray?)? = sym("SLSWindowIteratorGetCornerRadii")
@@ -99,8 +99,8 @@ final class WindowServerEvents {
     static func cornerRadius(of id: CGWindowID) -> CGFloat? {
         guard let cid = mainConnection?(), let query = queryWindows, let copy = queryCopyWindows,
               let count = iteratorCount, let advance = iteratorAdvance, let radii = iteratorCornerRadii else { return nil }
-        guard let q = query(cid, [NSNumber(value: Int32(bitPattern: id))] as CFArray, 0),
-              let it = copy(q), count(it) > 0, advance(it),
+        guard let q = query(cid, [NSNumber(value: Int32(bitPattern: id))] as CFArray, 0)?.takeRetainedValue(),
+              let it = copy(q)?.takeRetainedValue(), count(it) > 0, advance(it),
               let arr = radii(it) as? [NSNumber], let first = arr.first else { return nil }
         let r = CGFloat(first.doubleValue)
         return r > 0 ? r : nil

@@ -51,6 +51,10 @@ final class WindowObserver {
             switch notification as String {
             case kAXWindowCreatedNotification: break
             case kAXTitleChangedNotification:
+                // Registered on the app, so it also fires for tabs, toolbars and such; only window titles matter here.
+                var role: CFTypeRef?
+                guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role) == .success,
+                      role as? String == kAXWindowRole else { return }
                 var pid: pid_t = 0
                 AXUIElementGetPid(element, &pid)
                 me.onTitleChange(pid)
