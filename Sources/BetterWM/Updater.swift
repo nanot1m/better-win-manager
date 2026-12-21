@@ -147,13 +147,13 @@ final class Updater {
     private func unpackAndVerify(_ zip: URL) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("betterwm-update-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try run("/usr/bin/ditto", ["-x", "-k", zip.path, dir.path])
+        try runUpdateTool("/usr/bin/ditto", ["-x", "-k", zip.path, dir.path])
         guard let app = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).first(where: { $0.pathExtension == "app" }) else {
             throw NSError(domain: "BetterWM.Updater", code: 3, userInfo: [NSLocalizedDescriptionKey: "The download holds no app."])
         }
         // Only a properly signed and notarized bundle replaces the running one.
-        try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])
-        try run("/usr/sbin/spctl", ["--assess", "--type", "exec", app.path])
+        try runUpdateTool("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])
+        try runUpdateTool("/usr/sbin/spctl", ["--assess", "--type", "exec", app.path])
         return app
     }
 
@@ -177,21 +177,5 @@ final class Updater {
         p.arguments = ["-c", "sleep 1; open \"$0\"", Bundle.main.bundlePath]
         try? p.run()
         NSApp.terminate(nil)
-    }
-
-    private func run(_ tool: String, _ args: [String]) throws {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: tool)
-        p.arguments = args
-        let err = Pipe()
-        p.standardError = err
-        p.standardOutput = Pipe()
-        try p.run()
-        p.waitUntilExit()
-        guard p.terminationStatus == 0 else {
-            let msg = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            throw NSError(domain: "BetterWM.Updater", code: Int(p.terminationStatus),
-                          userInfo: [NSLocalizedDescriptionKey: "\(URL(fileURLWithPath: tool).lastPathComponent) failed: \(msg)"])
-        }
     }
 }
