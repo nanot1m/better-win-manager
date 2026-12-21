@@ -1049,6 +1049,35 @@ func expect(_ ok: Bool, _ test: String, _ line: Int) {
 
 let t = ReconcilerTests()
 let tests: [(String, () -> Void)] = [
+    ("occupiedDestinationPreservesBackup", {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let current = dir.appendingPathComponent("BetterWM.app")
+        let replacement = dir.appendingPathComponent("new.app")
+        let original = Data("original".utf8)
+        let occupant = Data("occupied".utf8)
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? fm.removeItem(at: dir) }
+            try original.write(to: current)
+            try Data().write(to: replacement)
+            do {
+                try swapApp(at: current, with: replacement) { source, destination in
+                    if source == replacement { try occupant.write(to: current) }
+                    try fm.moveItem(at: source, to: destination)
+                }
+                expect(false, #function, #line)
+            } catch let failure as RestorationFailure {
+                expect(failure.localizedDescription.contains(failure.backup.path), #function, #line)
+                expect(try Data(contentsOf: current) == occupant, #function, #line)
+                try swapApp(at: current, with: replacement)
+                expect(try Data(contentsOf: failure.backup) == original, #function, #line)
+            }
+        } catch {
+            print(error)
+            expect(false, #function, #line)
+        }
+    }),
     ("firstVisitTilesInScreenOrder", t.testFirstVisitTilesInScreenOrder),
     ("noCommandsWhenAlreadyInPlace", t.testNoCommandsWhenAlreadyInPlace),
     ("arrivalAppendsOnRightByDefault", t.testArrivalAppendsOnRightByDefault),
