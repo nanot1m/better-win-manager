@@ -686,12 +686,7 @@ final class WindowManager {
         let screens = system.screens()
         guard let a = area ?? (screens.first(where: { $0.area.contains(f.center) })
             ?? screens.min(by: { hypot($0.area.midX - f.midX, $0.area.midY - f.midY) < hypot($1.area.midX - f.midX, $1.area.midY - f.midY) }))?.area else { return f }
-        var r = f
-        r.size.width = min(r.width, a.width)
-        r.size.height = min(r.height, a.height)
-        r.origin.x = min(max(r.minX, a.minX), a.maxX - r.width)
-        r.origin.y = min(max(r.minY, a.minY), a.maxY - r.height)
-        return r
+        return Parking.fit(f, in: a)
     }
 
     /// The park ask for a window: the frame kept past the corner of its desktop's display.
@@ -1179,13 +1174,11 @@ final class WindowManager {
         }
         // A window left in a parking corner by a previous run (quit without unparking, a crash) and matched by
         // nothing above would be adopted here, unreachable; pull it back onto its screen.
-        let screenFrames = NSScreen.screens.map { $0.frame.toCocoa() }
+        let displays = NSScreen.screens.map { (frame: $0.frame.toCocoa(), area: $0.visibleFrame.toCocoa()) }
         for w in pool {
-            guard let corner = Parking.screen(parking: w.frame, screens: screenFrames, tolerance: 3),
-                  let screen = NSScreen.screens.first(where: { $0.frame.toCocoa() == corner }) else { continue }
-            let area = screen.visibleFrame.toCocoa()
-            let origin = CGPoint(x: max(area.minX, area.midX - w.frame.width / 2), y: max(area.minY, area.midY - w.frame.height / 2))
-            system.execute([.setFrame(w.id, CGRect(origin: origin, size: w.frame.size))])
+            guard let target = Parking.recoveryFrame(w.frame, displays: displays,
+                    includeOffscreen: atLaunch && missingDisplays.isEmpty) else { continue }
+            system.execute([.setFrame(w.id, target)])
             Log.write("restore", "\(describe(w.id)) was stranded in the parking corner; moved on screen")
             placed = true
         }

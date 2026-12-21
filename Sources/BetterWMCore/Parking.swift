@@ -37,4 +37,32 @@ public enum Parking {
     public static func isParked(_ frame: CGRect, screens: [CGRect], tolerance: CGFloat) -> Bool {
         screen(parking: frame, screens: screens, tolerance: tolerance) != nil
     }
+
+    public static func fit(_ f: CGRect, in a: CGRect) -> CGRect {
+        var r = f
+        r.size.width = min(r.width, a.width)
+        r.size.height = min(r.height, a.height)
+        r.origin.x = min(max(r.minX, a.minX), a.maxX - r.width)
+        r.origin.y = min(max(r.minY, a.minY), a.maxY - r.height)
+        return r
+    }
+
+    /// After a crash the old corner may no longer belong to any connected display.
+    public static func recoveryFrame(_ frame: CGRect, displays: [(frame: CGRect, area: CGRect)],
+                                     includeOffscreen: Bool) -> CGRect? {
+        guard !frame.isEmpty, !displays.isEmpty else { return nil }
+        let area: CGRect
+        if let corner = screen(parking: frame, screens: displays.map({ $0.frame }), tolerance: 3),
+           let display = displays.first(where: { $0.frame == corner }) {
+            area = display.area
+        } else {
+            guard includeOffscreen, !displays.contains(where: {
+                let overlap = $0.frame.intersection(frame)
+                return overlap.width > visible && overlap.height > visible
+            }) else { return nil }
+            area = displays[0].area
+        }
+        return fit(CGRect(x: area.midX - frame.width / 2, y: area.midY - frame.height / 2,
+                          width: frame.width, height: frame.height), in: area)
+    }
 }
