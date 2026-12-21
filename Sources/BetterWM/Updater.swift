@@ -132,12 +132,14 @@ final class Updater {
                     if !quiet { self.alert("Could not install the update", e.localizedDescription, buttons: ["OK"]) }
                 case let .success(newApp):
                     do {
-                        try self.swap(in: newApp)
+                        try swapApp(at: Bundle.main.bundleURL, with: newApp)
                         Log.write("update", "installed \(r.version); relaunching")
                         self.relaunch()
                     } catch {
                         Log.write("update", "swap failed: \(error.localizedDescription)")
-                        if !quiet { self.alert("Could not install the update", error.localizedDescription, buttons: ["OK"]) }
+                        if !quiet || error is RestorationFailure {
+                            self.alert("Could not install the update", error.localizedDescription, buttons: ["OK"])
+                        }
                     }
                 }
             }
@@ -155,20 +157,6 @@ final class Updater {
         try runUpdateTool("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])
         try runUpdateTool("/usr/sbin/spctl", ["--assess", "--type", "exec", app.path])
         return app
-    }
-
-    private func swap(in newApp: URL) throws {
-        let current = Bundle.main.bundleURL
-        let old = current.deletingLastPathComponent().appendingPathComponent(".BetterWM-old.app")
-        try? FileManager.default.removeItem(at: old)
-        try FileManager.default.moveItem(at: current, to: old)
-        do {
-            try FileManager.default.moveItem(at: newApp, to: current)
-        } catch {
-            try? FileManager.default.moveItem(at: old, to: current)
-            throw error
-        }
-        try? FileManager.default.removeItem(at: old)
     }
 
     private func relaunch() {
