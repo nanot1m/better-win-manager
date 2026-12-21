@@ -6,6 +6,12 @@ Config (`config.conf`) and layout state (`state.json`) are versioned and migrate
 
 ## [Unreleased]
 
+## [0.58.6] - 2026-12-21
+
+### Fixed
+- Windows left off screen after a display disappeared are brought back onto a connected display at launch.
+- A failed self-update keeps its backup of the previous app, reports both errors with the backup path even for automatic updates, and no longer hangs if a signing or verification tool stalls or floods its output.
+
 ## [0.58.5] - 2026-12-21
 
 ### Fixed
