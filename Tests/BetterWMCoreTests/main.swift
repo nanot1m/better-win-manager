@@ -551,6 +551,53 @@ struct ReconcilerTests {
         expect(try! JSONDecoder().decode(SavedLayout.self, from: encoded) == v2, #function, #line)
     }
 
+    func testCrashAfterDisplayLoss() {
+        let external = area.offsetBy(dx: area.width, dy: 0)
+        let home = CGRect(x: 1800, y: 120, width: 440, height: 320)
+        let old = CGRect(origin: Parking.origin(for: home, screens: [area, external]), size: home.size)
+        expect(old.origin == CGPoint(x: 3198, y: 998), #function, #line)
+        let displays = [(frame: area, area: area)]
+        var grid = Grid()
+        grid.columns = [Column([1])]
+        var before = DesiredState()
+        before.grids[space] = grid
+        let saved = SavedLayout.capture(before, snapshot([win(1, home, bundle: "tile"), win(2, home, bundle: "float")]),
+                                        floatingSpace: { _ in space })
+        for layout in [SavedLayout(), saved] {
+            var orphan = win(3, old, bundle: "unknown")
+            expect(layout.restore(space: space, candidates: [orphan])?.windows.isEmpty ?? true, #function, #line)
+            expect(layout.restoreFloating(space: space, candidates: [orphan]).isEmpty, #function, #line)
+            guard let target = Parking.recoveryFrame(orphan.frame, displays: displays, includeOffscreen: true)
+            else { expect(false, #function, #line); return }
+            orphan.frame = target
+            let readback = snapshot([orphan]).windows[0].frame
+            expect(area.contains(readback) && readback.size == home.size, #function, #line)
+            expect(Parking.recoveryFrame(readback, displays: displays, includeOffscreen: true) == nil, #function, #line)
+        }
+        // During wake the display may return with its original corner intact.
+        expect(Parking.recoveryFrame(old, displays: displays, includeOffscreen: false) == nil, #function, #line)
+        let back = Parking.recoveryFrame(old, displays: displays + [(external, external)], includeOffscreen: false)
+        expect(back.map { external.contains($0) } == true, #function, #line)
+
+        var snap = snapshot([win(11, old, bundle: "tile"), win(12, old, bundle: "float")])
+        var state = DesiredState()
+        state.grids[space] = saved.restore(space: space, candidates: snap.windows)
+        guard state.isTiled(11), let floating = saved.restoreFloating(space: space, candidates: snap.windows).first,
+              floating.id == 12 else { expect(false, #function, #line); return }
+        state.floating.insert(floating.id)
+        snap.windows[1].frame = Parking.fit(floating.frame, in: area)
+        let r = Reconciler(config: config)
+        snap.away = [11, 12]
+        expect(r.reconcile(state, snap).1.isEmpty, #function, #line)
+        snap.away = []
+        let (next, plan) = r.reconcile(state, snap)
+        for op in plan.ops where op.window == 11 { snap.windows[0].frame = op.frame }
+        snap.now += 1
+        let (settled, retry) = r.reconcile(next, snap)
+        expect(snap.windows[0].frame == area && area.contains(snap.windows[1].frame), #function, #line)
+        expect(!settled.isTiled(12) && settled.executor.pending.isEmpty && retry.isEmpty, #function, #line)
+    }
+
     func testFloatingWindowsSavedAndRestored() {
         let space: SpaceID = 1_000_030_201
         var state = DesiredState()
@@ -1075,6 +1122,7 @@ let tests: [(String, () -> Void)] = [
     ("dragEndRules", t.testDragEndRules),
     ("resizeByDeltaMovesBoundaries", t.testResizeByDeltaMovesBoundaries),
     ("configV1Migration", t.testConfigV1Migration),
+    ("crashAfterDisplayLoss", t.testCrashAfterDisplayLoss),
     ("floatingWindowsSavedAndRestored", t.testFloatingWindowsSavedAndRestored),
     ("stackedModeGeometry", t.testStackedModeGeometry),
     ("stackedDeckKeepsPositions", t.testStackedDeckKeepsPositions),
