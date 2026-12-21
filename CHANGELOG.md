@@ -6,6 +6,12 @@ Config (`config.conf`) and layout state (`state.json`) are versioned and migrate
 
 ## [Unreleased]
 
+## [0.58.5] - 2026-12-21
+
+### Fixed
+- Memory no longer grows without bound: every read of the Space list and of a window's Spaces leaked its result, around 800 MB after a day.
+- Idle CPU is down: title changes of tabs and other non-window elements (Chrome) no longer re-render the whole bar several times a second, and bar labels skip rewriting unchanged text.
+
 ## [0.58.4] - 2026-12-08
 
 ### Fixed
